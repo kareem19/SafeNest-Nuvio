@@ -166,14 +166,32 @@ export function parseCsm(html, name, url, debug = false) {
   let region = '';
   if (start >= 0) {
     region = plain(html.slice(start, start + 80000));
-    const found = LABELS.map(([id, label]) => ({ id, label, pos: region.indexOf(label) }))
+    // Pages show each label twice: a summary row (label + a cut-off preview of its text) and,
+    // further down, the detailed block (label + intensity word + the FULL text), which closes
+    // with the "Adjust limits for <label> in your kid's entertainment guide" upsell.
+    // Only the detailed block has the complete text, so anchor on it: an occurrence scores
+    // for being followed by its own upsell and by an intensity word; an occurrence that IS
+    // an upsell mention is skipped. Pages without this layout fall back to the first label.
+    const detailPos = (label) => {
+      let best = -1, bestScore = -1;
+      for (let p = region.indexOf(label); p >= 0; p = region.indexOf(label, p + 1)) {
+        if (region.slice(Math.max(0, p - 30), p).includes('Adjust limits for')) continue;
+        let s = 0;
+        const after = region.slice(p + label.length, p + label.length + 2100);
+        if (after.includes(`Adjust limits for ${label}`)) s += 2;
+        if (/^\s*(not present|none|very little|a little|little|some|quite a bit|a lot|lots)\b/i.test(after)) s += 2;
+        if (s >= bestScore) { best = p; bestScore = s; } // on a tie the later block wins: summaries come first
+      }
+      return best;
+    };
+    const found = LABELS.map(([id, label]) => ({ id, label, pos: detailPos(label) }))
       .filter((x) => x.pos >= 0)
       .sort((a, b) => a.pos - b.pos);
     const cats = {};
     found.forEach((x, i) => {
       if (x.id === 'products') return;
       const from = x.pos + x.label.length;
-      const to = Math.min(found[i + 1] ? found[i + 1].pos : from + 700, from + 900);
+      const to = Math.min(found[i + 1] ? found[i + 1].pos : from + 3000, from + 3000);
       cats[x.id] = cleanSegment(region.slice(from, to));
     });
     const ids = Object.keys(cats);
