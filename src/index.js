@@ -436,8 +436,11 @@ function ageOnly(d) {
 function textSeverity(text) {
   const t = (text || '').toLowerCase();
   if (!t) return null;
-  if (/constant|non-?stop|graphic|gory|brutal|explicit|pervasive|extreme|rape|torture|bloody|strong language|f-word|f--k|motherf|frequent|repeated|heavy|intense|sex scene/.test(t)) return 4;
   if (/\b(no|not|without|none)\b[^.]{0,40}\b(nudity|sex|violence|language|profanity)\b/.test(t)) return 1;
+  // a handful of mild mentions stays mild, even when a strong word is quoted inside them
+  if (/\b(a few|few|one|two|single|occasional|infrequent|brief|partial)\b[^.]{0,25}\b(use|uses|instances?|times?|kiss(es)?|jokes?|references?|scenes?)\b/.test(t) &&
+      !/constant|non-?stop|pervasive|frequent|repeated|throughout|graphic|explicit|gory|brutal/.test(t)) return 2;
+  if (/constant|non-?stop|graphic|gory|brutal|explicit|pervasive|extreme|rape|torture|bloody|strong language|f-word|f--k|motherf|frequent|repeated|heavy|intense|sex scene/.test(t)) return 4;
   if (/lots of|a lot of/.test(t)) return 3;
   if (/mild|brief|infrequent|occasional|cartoon|slapstick|kiss|innuendo|cleavage|some |a little|a few|few |minor|implied|suggestive|peril|scary|spooky/.test(t)) return 2;
   return 3;
@@ -796,9 +799,16 @@ async function handle(request, env, ctx) {
     }
 
     // Diagnostic: /debug/movie/tt1375666  (runs every source live and shows cache status)
+    // Locked when CONFIG_SECRET is set (open it with ?key=<secret>); otherwise answers are
+    // cached for 10 minutes per title, so strangers cannot drain the free daily quota with it.
     const dbg = pathname.match(/^\/debug\/(movie|series)\/(tt\d+)$/);
     if (dbg) {
       const [, type, imdb] = dbg;
+      const key = new URL(request.url).searchParams.get('key') || '';
+      if (env?.CONFIG_SECRET && key !== env.CONFIG_SECRET) return json({ error: 'not found' }, 404);
+      const dKey = `debug:v1/${type}/${imdb}`;
+      const dCached = await readStore(dKey, env);
+      if (dCached && Date.now() - dCached.at < 600e3) return json({ ...dCached.data, cached: true });
       const meta = await getCinemeta(type, imdb);
       if (!meta) return json({ error: 'Cinemeta has no such title' });
       const rec = await readStore(keyOf(type, imdb), env);
@@ -807,7 +817,7 @@ async function handle(request, env, ctx) {
       const { data, done } = collect(type, imdb, meta, env, tried);
       await done;
       data.certs = await findCerts(type, imdb, env);
-      return json({
+      const payload = {
         name: meta.name,
         year: yearOf(meta),
         tmdbKeySet: !!env?.TMDB_API_KEY,
@@ -818,7 +828,9 @@ async function handle(request, env, ctx) {
         found: { site: !!data.site, kim: !!data.kim, imdb: data.imdb, csm: data.csm, certs: data.certs },
         model: (() => { const md = buildModel(data, imdb); return { rating: md.rating, age: md.age, ageBand: md.ageBand, catBand: md.catBand, sections: md.sections.map((x) => ({ id: x.id, sev: x.sev, reason: x.reason })) }; })(),
         shown: render(data, imdb, undefined, style),
-      });
+      };
+      await writeStore(dKey, { data: payload, at: Date.now() }, env);
+      return json(payload);
     }
 
     const m = pathname.match(/^\/(stream|meta)\/(movie|series)\/(.+)\.json$/);
