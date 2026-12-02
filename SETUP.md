@@ -10,12 +10,12 @@ Two free pieces, both deployed from the same GitHub repo:
 Bandwidth on Workers is free. If the addon outgrows the limits, Workers Paid is $5/month (10 million requests).
 
 ## 1. GitHub
-Upload (with the upload button, not paste): `src/`, `tests/`, `docs/`, `package.json`, `wrangler.toml`, `README.md`, `SETUP.md`.
+Upload (with the upload button, not paste): `src/`, `test/`, `docs/`, `package.json`, `wrangler.toml`, `README.md`, `SETUP.md`.
 
 ## 2. Cloudflare Worker (already done if your addon works)
 - Settings > Builds > Build command: `npm test` (a wrong label on a known title blocks the deploy).
 - Optional but recommended for public use: Settings > Variables and secrets > Secret `CONFIG_SECRET` = any long random text.
-  With it, personal links are encrypted, so nobody can read a user's TMDB key out of the link.
+  With it, personal links are encrypted, so nobody can read a user's TMDB key out of the link. It also locks /debug/... (open with ?key=the secret).
 - Optional: Secret `TMDB_API_KEY` (your own) so users who add no key still get age ratings.
 
 ## 3. Landing page on GitHub Pages
