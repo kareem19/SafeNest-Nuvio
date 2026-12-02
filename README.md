@@ -8,11 +8,12 @@ Categories are capped by the age, so a kids' title can never come out unsafe fro
 See SETUP.md (GitHub Pages for docs/index.html, Cloudflare Worker for the addon). Personal links: /c/<token>/manifest.json
 
 ## Files for GitHub (upload, do not paste)
-src/index.js, src/parse.js, src/kim.js, src/extra.js, tests/golden.test.mjs, docs/index.html, package.json, wrangler.toml
+src/index.js, src/parse.js, src/kim.js, src/extra.js, test/golden.test.mjs, docs/index.html, package.json, wrangler.toml
 
 ## Safety net (do once)
 Cloudflare > Worker > Settings > Builds > Build command: npm test
-Every build now runs tests/golden.test.mjs; if a known title gets a wrong label the build fails and is not deployed.
+Every build now runs test/golden.test.mjs; if a known title gets a wrong label the build fails and is not deployed.
+/debug/... is locked once CONFIG_SECRET is set (open with ?key=the secret); before that it is cached 10 minutes per title.
 
 ## Three card styles (pick one install link, or add several)
 - https://<worker>/manifest.json            compact (default): label + one short line for Violence / Sex / Language
