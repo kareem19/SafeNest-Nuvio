@@ -46,6 +46,27 @@ const TITLES = {
     <div><div>Drinking, Drugs &amp; Smoking</div><span aria-label="Rating: 2 out of 5"></span><p>Characters drink at a party.</p></div>
     <div><div>Sex, Romance &amp; Nudity</div><span aria-label="Rating: 1 out of 5"></span><p>A brief kiss.</p></div>
     <div aria-label="Our review: 5 out of 5 stars"></div>` },
+  // the current live layout: a summary row (label + cut-off preview) first, then the detailed
+  // block (label + intensity word + full text + upsell). Only the detailed block may be used.
+  tt1000008: { name: 'Dream Heist', year: '2010', cert: 'PG-13', html:
+    `<title>Dream Heist Movie Review | Common Sense Media</title><h2>Why Age 14+?</h2>
+     <div>Though most violence takes place in dreams, it includes guns and shooting, explosions, car chases. Characters scream in pain when shot. Frequent suspense and tense scenes.</div>
+     <div>Violence &amp; Scariness</div><p>Though most violence takes place in dreams, it inclu</p>
+     <div>A few uses of "goddamn it" and "hell," "ass," and "damn." Partial use of "f--k."</div>
+     <div>Language</div><p>A few uses of "goddamn it" and "hel</p>
+     <div>Adult characters drink wine, but not to excess.</div>
+     <div>Drinking, Drugs &amp; Smoking</div><p>Adult characters drink wine, but not to ex</p>
+     <div>Two characters share a brief kiss.</div>
+     <div>Sex, Romance &amp; Nudity</div><p>Two characters share a br</p>
+     <div>Products &amp; Purchases</div><span>Not present</span>
+     <h3>Violence &amp; Scariness</h3><span>a lot</span><p>Though most violence takes place in dreams, it includes guns and shooting, explosions, car chases. Characters scream in pain when shot. Frequent suspense and tense scenes.</p><p>Did you know you can flag iffy content?</p><p>Adjust limits for Violence &amp; Scariness in your kid's entertainment guide.</p><button>Get started</button><button>Close</button>
+     <h3>Language</h3><span>a little</span><p>A few uses of "goddamn it" and "hell," "ass," and "damn." Partial use of "f--k."</p><p>Did you know you can flag iffy content?</p><p>Adjust limits for Language in your kid's entertainment guide.</p><button>Get started</button><button>Close</button>
+     <h3>Drinking, Drugs &amp; Smoking</h3><span>very little</span><p>Adult characters drink wine, but not to excess.</p><p>Did you know you can flag iffy content?</p><p>Adjust limits for Drinking, Drugs &amp; Smoking in your kid's entertainment guide.</p><button>Get started</button><button>Close</button>
+     <h3>Sex, Romance &amp; Nudity</h3><span>very little</span><p>Two characters share a brief kiss.</p><p>Did you know you can flag iffy content?</p><p>Adjust limits for Sex, Romance &amp; Nudity in your kid's entertainment guide.</p><button>Get started</button><button>Close</button>` },
+  // a detail block with no intensity word: mild mentions must stay mild even with a quoted strong word
+  tt1000009: { name: 'Mild Words', year: '2020', cert: 'PG', html:
+    `<title>Mild Words Movie Review | Common Sense Media</title><h2>Why Age 13+?</h2>
+     <h3>Language</h3><p>A few uses of "damn" and "hell." Partial use of "f--k."</p><p>Did you know you can flag iffy content?</p><p>Adjust limits for Language in your kid's entertainment guide.</p><button>Get started</button><button>Close</button>` },
 };
 
 globalThis.fetch = async (url) => {
@@ -216,4 +237,21 @@ test('dots: the page\'s own 0-5 numbers are used, star ratings are ignored', asy
   assert.equal(dotsOf('𝗟𝗮𝗻𝗴𝘂𝗮𝗴𝗲'), '●●●○○');
   assert.equal(dotsOf('𝗗𝗿𝗶𝗻𝗸𝗶𝗻𝗴'), '●●○○○');
   assert.equal(dotsOf('𝗦𝗲𝘅'), '●○○○○');
+});
+
+test('live layout: detailed blocks win, no cross-category leaks, no cut-off previews', async () => {
+  const s = await stream('tt1000008', '/detailed');
+  assert.match(s.description, /Frequent suspense and tense scenes\./);
+  assert.equal((s.description.match(/A few uses of "goddamn it"/g) || []).length, 1);
+  assert.doesNotMatch(s.description, /it inclu(?!des)|not to ex(?!cess)|share a br(?!ief)/);
+  assert.equal(s.safenest.label, 'UNSAFE');                        // "a lot" of violence wins by design
+  assert.equal(s.safenest.categories.violence, 4);                 // capped by age 14
+  assert.equal(s.safenest.categories.language, 1);                 // "a little" stays low
+  assert.match(s.description, /not to excess\./);             // drinking block present in detailed style
+});
+
+test('a few mild words do not become severe', async () => {
+  const s = await stream('tt1000009');
+  assert.equal(s.safenest.categories.language, 2);
+  assert.notEqual(s.safenest.label, 'UNSAFE');
 });
