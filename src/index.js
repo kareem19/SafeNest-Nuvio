@@ -20,7 +20,7 @@ const FRESH_FOUND = 7 * 86400e3;
 const FRESH_MISSING = 6 * 3600e3;
 const BUDGET_MS = Number(2500);   // max wait before answering with partial data
 const FETCH_TIMEOUT_MS = 5000;
-const KEY = 'v12';
+const KEY = 'v13';   // bumped: drops entries cached by the old summary-row parser
 const NAME = 'SafeNest'; // addon name shown in Nuvio (change here)
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
